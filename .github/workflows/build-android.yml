@@ -13,18 +13,16 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Configurar Java 17 e Android SDK
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Android SDK e NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar NDK e CMake do Android
+      - name: Instalar NDK e CMake pelo SDK nativo
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
 
       - name: Baixar JUCE Framework e compilar Projucer
         run: |
@@ -34,7 +32,7 @@ jobs:
           cmake -B /tmp/JUCE/extras/Projucer/build -S /tmp/JUCE/extras/Projucer
           cmake --build /tmp/JUCE/extras/Projucer/build --parallel 4
 
-      - name: Gerar projeto Android com todos os fontes e compilar APK
+      - name: Gerar projeto Android e compilar APK
         run: |
           python3 - << 'PYEOF'
           import os, hashlib
@@ -43,7 +41,7 @@ jobs:
               return hashlib.md5(s.encode()).hexdigest()[:6].upper()
 
           files_xml = []
-          for folder in ['src', 'Resources']:
+          for folder in ['src', 'Source', 'Resources', 'libs']:
               if os.path.exists(folder):
                   for root, _, files in os.walk(folder):
                       for f in sorted(files):
@@ -63,7 +61,7 @@ jobs:
             <EXPORTFORMATS>
               <ANDROIDSTUDIO targetFolder="Builds/Android" androidTargetSDK="34" androidMinimumSDK="26" androidEnableContentSharing="1" androidBluetoothScanNeeded="0" androidBluetoothAdvertiseNeeded="0" androidBluetoothConnectNeeded="0" androidExtraPermissions="android.permission.READ_EXTERNAL_STORAGE,android.permission.WRITE_EXTERNAL_STORAGE">
                 <CONFIGURATIONS>
-                  <CONFIGURATION isDebug="0" name="Release" androidArchitectures="arm64-v8a"/>
+                  <CONFIGURATION isDebug="1" name="Debug" androidArchitectures="arm64-v8a" headerPath="../../src;../../Source;../../libs"/>
                 </CONFIGURATIONS>
                 <MODULEPATHS>
                   <MODULEPATH id="juce_audio_basics" path="/tmp/JUCE/modules"/>
@@ -106,10 +104,10 @@ jobs:
           /tmp/JUCE/extras/Projucer/build/Projucer_artefacts/Projucer --resave DSKSFzPlayer.jucer
           cd Builds/Android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleDebug
 
       - name: Disponibilizar APK para download
         uses: actions/upload-artifact@v4
         with:
           name: DSKSFzPlayer-Android-APK
-          path: Builds/Android/app/build/outputs/apk/release/*.apk
+          path: Builds/Android/app/build/outputs/apk/debug/*.apk
