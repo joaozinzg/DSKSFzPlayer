@@ -40,6 +40,7 @@ jobs:
 
       - name: Gerar projeto Android e compilar APK
         run: |
+          set -o pipefail
           python3 - << 'PYEOF'
           import os, hashlib
 
@@ -118,11 +119,12 @@ jobs:
           "$PROJUCER_BIN" --resave DSKSFzPlayer.jucer
           cd Builds/Android
           chmod +x gradlew
-          ./gradlew assembleDebug 2>&1 | tee build.log || (grep -n "error:" build.log | head -n 20; exit 1)
+          ./gradlew assembleDebug 2>&1 | tee build.log || (grep -n "error:" build.log | head -n 25; exit 1)
 
       - name: Disponibilizar APK para download
         uses: actions/upload-artifact@v4
         with:
           name: DSKSFzPlayer-Android-APK
-          path: Builds/Android/app/build/outputs/apk/debug/*.apk
+          path: Builds/Android/**/*.apk
+          if-no-files-found: error
           
