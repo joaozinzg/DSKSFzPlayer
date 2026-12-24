@@ -42,7 +42,17 @@ jobs:
         run: |
           set -o pipefail
           python3 - << 'PYEOF'
-          import os, hashlib
+          import os, hashlib, re
+
+          # Corrige chamada runDispatchLoopUntil incompatível com Android em LibraryPanel.cpp
+          lp_path = 'src/UI/LibraryPanel.cpp'
+          if os.path.exists(lp_path):
+              with open(lp_path, 'r', encoding='utf-8', errors='ignore') as f:
+                  code = f.read()
+              code = re.sub(r'juce::MessageManager::getInstance\(\)->runDispatchLoopUntil\s*\([^)]*\)\s*;', '/* android-patch */', code)
+              code = re.sub(r'MessageManager::getInstance\(\)->runDispatchLoopUntil\s*\([^)]*\)\s*;', '/* android-patch */', code)
+              with open(lp_path, 'w', encoding='utf-8') as f:
+                  f.write(code)
 
           def uid(s):
               return hashlib.md5(s.encode()).hexdigest()[:6].upper()
@@ -73,7 +83,7 @@ jobs:
               </GROUP>
             </MAINGROUP>
             <EXPORTFORMATS>
-              <ANDROIDSTUDIO targetFolder="Builds/Android" androidTargetSDK="34" androidMinimumSDK="26" androidEnableContentSharing="1" androidBluetoothScanNeeded="0" androidBluetoothAdvertiseNeeded="0" androidBluetoothConnectNeeded="0" androidExtraPermissions="android.permission.READ_EXTERNAL_STORAGE,android.permission.WRITE_EXTERNAL_STORAGE">
+              <ANDROIDSTUDIO targetFolder="Builds/Android" androidTargetSDK="34" androidMinimumSDK="26" androidEnableContentSharing="1" androidBluetoothScanNeeded="0" androidBluetoothAdvertiseNeeded="0" androidBluetoothConnectNeeded="0" androidExtraPermissions="android.permission.READ_EXTERNAL_STORAGE,android.permission.WRITE_EXTERNAL_STORAGE" extraCompilerFlags="-DJUCE_MODAL_LOOPS_PERMITTED=1">
                 <CONFIGURATIONS>
                   <CONFIGURATION isDebug="1" name="Debug" androidArchitectures="arm64-v8a" headerPath="{header_str}" defines="JUCE_USE_CURL=0;JUCE_WEB_BROWSER=0;JUCE_MODAL_LOOPS_PERMITTED=1"/>
                 </CONFIGURATIONS>
@@ -105,7 +115,7 @@ jobs:
               <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_dsp" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
-              <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_graphics" path="{juce_mod}" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
             </MODULES>
