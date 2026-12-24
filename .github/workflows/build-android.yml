@@ -34,9 +34,9 @@ jobs:
       - name: Compilar Projucer
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfreetype6-dev libx11-dev libxinerama-dev libxrandr-dev libxcursor-dev mesa-common-dev libasound2-dev freeglut3-dev libxcomposite-dev libcurl4-openssl-dev python3
-          cmake -B juce-sdk/extras/Projucer/build -S juce-sdk/extras/Projucer
-          cmake --build juce-sdk/extras/Projucer/build --parallel 4
+          sudo apt-get install -y libfreetype6-dev libx11-dev libxinerama-dev libxrandr-dev libxcursor-dev mesa-common-dev libasound2-dev freeglut3-dev libxcomposite-dev libcurl4-openssl-dev libwebkit2gtk-4.1-dev python3
+          cmake -B juce-sdk/build -S juce-sdk -DJUCE_BUILD_EXTRAS=ON
+          cmake --build juce-sdk/build --target Projucer --parallel 4
 
       - name: Gerar projeto Android e compilar APK
         run: |
@@ -108,7 +108,8 @@ jobs:
               out.write(jucer)
           PYEOF
 
-          ./juce-sdk/extras/Projucer/build/Projucer_artefacts/Projucer --resave DSKSFzPlayer.jucer
+          PROJUCER_BIN=$(find juce-sdk/build -name "Projucer" -type f -executable | head -n 1)
+          "$PROJUCER_BIN" --resave DSKSFzPlayer.jucer
           cd Builds/Android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -118,3 +119,4 @@ jobs:
         with:
           name: DSKSFzPlayer-Android-APK
           path: Builds/Android/app/build/outputs/apk/debug/*.apk
+          
