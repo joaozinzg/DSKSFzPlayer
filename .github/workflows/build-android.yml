@@ -13,6 +13,13 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Baixar JUCE Framework
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.4
+          path: juce-sdk
+
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
@@ -24,13 +31,12 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
 
-      - name: Baixar JUCE Framework e compilar Projucer
+      - name: Compilar Projucer
         run: |
           sudo apt-get update
           sudo apt-get install -y libfreetype6-dev libx11-dev libxinerama-dev libxrandr-dev libxcursor-dev mesa-common-dev libasound2-dev freeglut3-dev libxcomposite-dev libcurl4-openssl-dev python3
-          git clone --depth 1 --branch 8.0.4 https://github.com /tmp/JUCE
-          cmake -B /tmp/JUCE/extras/Projucer/build -S /tmp/JUCE/extras/Projucer
-          cmake --build /tmp/JUCE/extras/Projucer/build --parallel 4
+          cmake -B juce-sdk/extras/Projucer/build -S juce-sdk/extras/Projucer
+          cmake --build juce-sdk/extras/Projucer/build --parallel 4
 
       - name: Gerar projeto Android e compilar APK
         run: |
@@ -40,6 +46,7 @@ jobs:
           def uid(s):
               return hashlib.md5(s.encode()).hexdigest()[:6].upper()
 
+          juce_mod = os.path.abspath('juce-sdk/modules')
           files_xml = []
           for folder in ['src', 'Source', 'Resources', 'libs']:
               if os.path.exists(folder):
@@ -64,19 +71,19 @@ jobs:
                   <CONFIGURATION isDebug="1" name="Debug" androidArchitectures="arm64-v8a" headerPath="../../src;../../Source;../../libs"/>
                 </CONFIGURATIONS>
                 <MODULEPATHS>
-                  <MODULEPATH id="juce_audio_basics" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_audio_devices" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_audio_formats" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_audio_plugin_client" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_audio_processors" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_audio_utils" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_core" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_data_structures" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_dsp" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_events" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_graphics" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_gui_basics" path="/tmp/JUCE/modules"/>
-                  <MODULEPATH id="juce_gui_extra" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_audio_basics" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_audio_devices" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_audio_formats" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_audio_plugin_client" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_audio_processors" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_audio_utils" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_core" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_data_structures" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_dsp" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_events" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_graphics" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_gui_basics" path="{juce_mod}"/>
+                  <MODULEPATH id="juce_gui_extra" path="{juce_mod}"/>
                 </MODULEPATHS>
               </ANDROIDSTUDIO>
             </EXPORTFORMATS>
@@ -101,7 +108,7 @@ jobs:
               out.write(jucer)
           PYEOF
 
-          /tmp/JUCE/extras/Projucer/build/Projucer_artefacts/Projucer --resave DSKSFzPlayer.jucer
+          ./juce-sdk/extras/Projucer/build/Projucer_artefacts/Projucer --resave DSKSFzPlayer.jucer
           cd Builds/Android
           chmod +x gradlew
           ./gradlew assembleDebug
