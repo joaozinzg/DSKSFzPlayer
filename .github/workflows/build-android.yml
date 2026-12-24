@@ -1,0 +1,94 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do DSK SFz Player
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configurar Java 17 e Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Android SDK e NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar NDK e CMake do Android
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+
+      - name: Baixar JUCE Framework e compilar Projucer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfreetype6-dev libx11-dev libxinerama-dev libxrandr-dev libxcursor-dev mesa-common-dev libasound2-dev freeglut3-dev libxcomposite-dev libcurl4-openssl-dev
+          git clone --depth 1 --branch 8.0.4 https://github.com /tmp/JUCE
+          cmake -B /tmp/JUCE/extras/Projucer/build -S /tmp/JUCE/extras/Projucer
+          cmake --build /tmp/JUCE/extras/Projucer/build --parallel 4
+
+      - name: Gerar estrutura Android e compilar APK
+        run: |
+          mkdir -p android-build
+          # Gera arquivo .jucer básico apontando para os fontes em src/
+          cat << 'EOF' > DSKSFzPlayer.jucer
+          <?xml version="1.0" encoding="UTF-8"?>
+          <JUCERPROJECT id="DskSfz" name="DSKSFzPlayer" projectType="guiapp" useAppConfig="0" addUsingNamespaceToJuceHeader="1" jucerFormatVersion="1" cppLanguageStandard="17">
+            <MAINGROUP id="mainGrp" name="DSKSFzPlayer">
+              <GROUP id="srcGrp" name="src"/>
+            </MAINGROUP>
+            <EXPORTFORMATS>
+              <ANDROIDSTUDIO targetFolder="Builds/Android" androidTargetSDK="34" androidMinimumSDK="26" androidEnableContentSharing="1" androidBluetoothScanNeeded="0" androidBluetoothAdvertiseNeeded="0" androidBluetoothConnectNeeded="0" androidExtraPermissions="android.permission.READ_EXTERNAL_STORAGE,android.permission.WRITE_EXTERNAL_STORAGE">
+                <CONFIGURATIONS>
+                  <CONFIGURATION isDebug="0" name="Release" androidArchitectures="arm64-v8a"/>
+                </CONFIGURATIONS>
+                <MODULEPATHS>
+                  <MODULEPATH id="juce_audio_basics" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_audio_devices" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_audio_formats" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_audio_processors" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_audio_utils" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_core" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_data_structures" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_dsp" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_events" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_graphics" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_gui_basics" path="/tmp/JUCE/modules"/>
+                  <MODULEPATH id="juce_gui_extra" path="/tmp/JUCE/modules"/>
+                </MODULEPATHS>
+              </ANDROIDSTUDIO>
+            </EXPORTFORMATS>
+            <MODULES>
+              <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_audio_devices" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_audio_formats" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_audio_processors" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_audio_utils" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_core" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_dsp" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+            </MODULES>
+          </JUCERPROJECT>
+          EOF
+          /tmp/JUCE/extras/Projucer/build/Projucer_artefacts/Projucer --resave DSKSFzPlayer.jucer
+          cd Builds/Android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Disponibilizar APK para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSKSFzPlayer-Android-APK
+          path: Builds/Android/app/build/outputs/apk/release/*.apk
+          
