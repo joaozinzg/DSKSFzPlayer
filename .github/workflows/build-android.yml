@@ -41,10 +41,12 @@ jobs:
       - name: Gerar projeto Android e compilar APK
         run: |
           set -o pipefail
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
           python3 - << 'PYEOF'
           import os, hashlib, re
 
-          # Corrige chamada runDispatchLoopUntil incompatível com Android em LibraryPanel.cpp
           lp_path = 'src/UI/LibraryPanel.cpp'
           if os.path.exists(lp_path):
               with open(lp_path, 'r', encoding='utf-8', errors='ignore') as f:
@@ -115,7 +117,7 @@ jobs:
               <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_dsp" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
-              <MODULE id="juce_graphics" path="{juce_mod}" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+              <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
               <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
             </MODULES>
@@ -137,4 +139,4 @@ jobs:
           name: DSKSFzPlayer-Android-APK
           path: Builds/Android/**/*.apk
           if-no-files-found: error
-          
+
