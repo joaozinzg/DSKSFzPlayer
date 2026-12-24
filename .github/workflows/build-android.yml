@@ -48,15 +48,21 @@ jobs:
 
           juce_mod = os.path.abspath('juce-sdk/modules')
           files_xml = []
+          extra_headers = ['../../src', '../../Source', '../../libs']
+
           for folder in ['src', 'Source', 'Resources', 'libs']:
               if os.path.exists(folder):
-                  for root, _, files in os.walk(folder):
+                  for root, dirs, files in os.walk(folder):
+                      for d in dirs:
+                          extra_headers.append('../../' + os.path.join(root, d).replace('\\', '/'))
                       for f in sorted(files):
                           rel = os.path.join(root, f).replace('\\', '/')
                           ext = os.path.splitext(f)[1].lower()
                           compile_flag = '1' if ext in ['.cpp', '.c', '.cc', '.cxx'] else '0'
                           res_flag = '1' if folder == 'Resources' else '0'
                           files_xml.append(f'<FILE id="{uid(rel)}" name="{f}" compile="{compile_flag}" resource="{res_flag}" file="{rel}"/>')
+
+          header_str = ';'.join(sorted(set(extra_headers)))
 
           jucer = f'''<?xml version="1.0" encoding="UTF-8"?>
           <JUCERPROJECT id="DskSfz" name="DSKSFzPlayer" projectType="audioplug" pluginFormats="buildStandalone" pluginCharacteristicsValue="pluginIsSynth,pluginWantsMidiIn" useAppConfig="0" addUsingNamespaceToJuceHeader="1" jucerFormatVersion="1" cppLanguageStandard="17" companyName="DSKMusic">
@@ -68,7 +74,7 @@ jobs:
             <EXPORTFORMATS>
               <ANDROIDSTUDIO targetFolder="Builds/Android" androidTargetSDK="34" androidMinimumSDK="26" androidEnableContentSharing="1" androidBluetoothScanNeeded="0" androidBluetoothAdvertiseNeeded="0" androidBluetoothConnectNeeded="0" androidExtraPermissions="android.permission.READ_EXTERNAL_STORAGE,android.permission.WRITE_EXTERNAL_STORAGE">
                 <CONFIGURATIONS>
-                  <CONFIGURATION isDebug="1" name="Debug" androidArchitectures="arm64-v8a" headerPath="../../src;../../Source;../../libs"/>
+                  <CONFIGURATION isDebug="1" name="Debug" androidArchitectures="arm64-v8a" headerPath="{header_str}" defines="JUCE_USE_CURL=0;JUCE_WEB_BROWSER=0;JUCE_MODAL_LOOPS_PERMITTED=1"/>
                 </CONFIGURATIONS>
                 <MODULEPATHS>
                   <MODULEPATH id="juce_audio_basics" path="{juce_mod}"/>
@@ -112,7 +118,7 @@ jobs:
           "$PROJUCER_BIN" --resave DSKSFzPlayer.jucer
           cd Builds/Android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug 2>&1 | tee build.log || (grep -n "error:" build.log | head -n 20; exit 1)
 
       - name: Disponibilizar APK para download
         uses: actions/upload-artifact@v4
